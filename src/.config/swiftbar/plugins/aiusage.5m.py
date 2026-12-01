@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # <swiftbar.title>AI Usage</swiftbar.title>
-# <swiftbar.desc>Claude Code / Codex / Copilot の月間使用量を表示する</swiftbar.desc>
+# <swiftbar.desc>Claude Code / Codex / Copilot の月間使用量と Grok の週間使用率を表示する</swiftbar.desc>
 # <swiftbar.hideAbout>true</swiftbar.hideAbout>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
 
-"""SwiftBar プラグイン: Claude Code / Codex / Copilot の月間使用率を表示する。
+"""SwiftBar プラグイン: Claude Code / Codex / Copilot の月間使用率と Grok の週間使用率を表示する。
 
 - Claude Code: statusline-refresh.sh が書く ~/.claude/cache/statusline-usage.json の
   extra_usage (セント単位)。キャッシュが古ければ同スクリプトで更新する
@@ -13,6 +13,8 @@
 - Codex: ~/.codex/auth.json のトークンで使用状況 API を叩き、
   spend_control.individual_limit (ワークスペースの月間上限, credit 単位) を読む
 - Copilot: gh api /copilot_internal/user の月間使用枠を読む (非公開 API)
+- Grok: ~/.grok/auth.json のトークンで Grok Build CLI と同じ billing API
+  (非公開) を叩き、プランの週間クレジット使用率 (creditUsagePercent) を読む
 
 macOS 同梱の /usr/bin/python3 (3.9) と、ログイン済みの gh CLI を使う。
 """
@@ -34,6 +36,9 @@ CLAUDE_REFRESH = HOME / ".claude/scripts/statusline-refresh.sh"
 CODEX_AUTH = HOME / ".codex/auth.json"
 CODEX_CACHE = HOME / ".cache/aiusage/codex-usage.json"
 COPILOT_CACHE = HOME / ".cache/aiusage/copilot-usage.json"
+GROK_AUTH = HOME / ".grok/auth.json"
+GROK_CACHE = HOME / ".cache/aiusage/grok-usage.json"
+GROK_BILLING_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
 
 # SwiftBar の更新間隔 (5m) より短くして、毎回のメニュー描画で最新値を取りにいく
@@ -53,7 +58,7 @@ class Budget(NamedTuple):
 
     used: float
     limit: float
-    unit: str  # "usd" | "credit"
+    unit: str  # "usd" | "credit" | "request" | "percent" (金額が無く使用率だけ分かる)
     fetched_at: Optional[float]
     reset_at: Optional[float]
     overage_allowed: Optional[bool] = None
@@ -126,6 +131,22 @@ def copilot_budget(quota: dict[str, object], reset: object, fetched_at: Optional
                   allowed if isinstance(allowed, bool) else None)
 
 
+def parse_grok(response: dict[str, object], fetched_at: Optional[float]) -> Result:
+    config = response.get("config")
+    if not isinstance(config, dict):
+        return Failure("Grok の使用量データがありません")
+    percent = config.get("creditUsagePercent")
+    if not isinstance(percent, (int, float)) or isinstance(percent, bool) or percent < 0:
+        return Failure("Grok のクレジット使用率がありません")
+    period = config.get("currentPeriod")
+    end = period.get("end") if isinstance(period, dict) else None
+    try:
+        reset_at = datetime.fromisoformat(end).timestamp() if isinstance(end, str) else None
+    except ValueError as error:
+        return Failure(f"Grok のリセット日時が不正です: {error}")
+    return Budget(float(percent), 100.0, "percent", fetched_at, reset_at)
+
+
 # --- 表示 (純粋関数) ---------------------------------------------------------
 
 
@@ -181,11 +202,14 @@ def detail_lines(name: str, r: Result, now: float) -> list:
     unit_suffix = "" if r.unit == "usd" else f" {r.unit}"
     color = color_for(r)
     color_param = f" | color={color}" if color else ""
-    lines = [
-        name,
-        f"--使用 {fmt_amount(r.used, r.unit)}{unit_suffix} ({used_percent(r):.0f}%){color_param}",
-        f"--残り {fmt_amount(remaining(r), r.unit)} / {fmt_amount(r.limit, r.unit)}{unit_suffix}",
-    ]
+    if r.unit == "percent":
+        lines = [name, f"--使用 {used_percent(r):.0f}% (残り {remaining_percent(r):.0f}%){color_param}"]
+    else:
+        lines = [
+            name,
+            f"--使用 {fmt_amount(r.used, r.unit)}{unit_suffix} ({used_percent(r):.0f}%){color_param}",
+            f"--残り {fmt_amount(remaining(r), r.unit)} / {fmt_amount(r.limit, r.unit)}{unit_suffix}",
+        ]
     if r.reset_at:
         reset = datetime.fromtimestamp(r.reset_at).strftime("%m/%d %H:%M")
         lines.append(f"--リセット {reset} (あと {fmt_duration(max(r.reset_at - now, 0))})")
@@ -197,12 +221,15 @@ def detail_lines(name: str, r: Result, now: float) -> list:
     return lines
 
 
-def render(claude: Result, codex: Result, now: float, copilot: Optional[Result] = None) -> str:
+def render(claude: Result, codex: Result, now: float, copilot: Optional[Result] = None,
+           grok: Optional[Result] = None) -> str:
     # SwiftBar は最初の "|" 以降をパラメータとして解釈するため、区切りに "|" は使えない
     title = f"{title_segment('CC', claude)} {title_segment('CX', codex)}"
     if copilot is not None:
         title += f" {title_segment('CP', copilot)}"
-    warn = [c for c in (claude, codex, copilot) if isinstance(c, Budget) and color_for(c)]
+    if grok is not None:
+        title += f" {title_segment('GK', grok)}"
+    warn = [c for c in (claude, codex, copilot, grok) if isinstance(c, Budget) and color_for(c)]
     title_color = f" color={color_for(warn[0])}" if warn else ""
     lines = [
         f"{title} | font=Menlo size=12{title_color}",
@@ -211,6 +238,7 @@ def render(claude: Result, codex: Result, now: float, copilot: Optional[Result] 
         *detail_lines("Claude Code", claude, now),
         *detail_lines("Codex", codex, now),
         *(detail_lines("GitHub Copilot", copilot, now) if copilot is not None else []),
+        *(["週間クレジット", *detail_lines("Grok", grok, now)] if grok is not None else []),
         "---",
         "今すぐ更新 | refresh=true",
     ]
@@ -333,9 +361,58 @@ def load_copilot(now: float, fetch: Callable[[], dict[str, object]] = fetch_copi
         return Failure(message)
 
 
+def grok_token(auth: dict, now: float) -> str:
+    """auth.json の最初のアカウントから有効なトークンを取り出す (更新は grok CLI に任せる)。"""
+    account = next((v for v in auth.values() if isinstance(v, dict) and v.get("key")), None)
+    if account is None:
+        raise RuntimeError("Grok にログインしていません (grok login を実行してください)")
+    expires = account.get("expires_at")
+    if isinstance(expires, str) and datetime.fromisoformat(expires.replace("Z", "+00:00")).timestamp() <= now:
+        raise RuntimeError("トークンの期限切れ (grok を起動すると更新されます)")
+    return str(account["key"])
+
+
+def fetch_grok_usage() -> dict[str, object]:
+    token = grok_token(read_json(GROK_AUTH), time.time())
+    req = urllib.request.Request(
+        GROK_BILLING_URL,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": "aiusage-swiftbar"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as res:
+            data = json.load(res)
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise RuntimeError("トークンの期限切れ (grok を起動すると更新されます)") from e
+        raise RuntimeError(f"Grok の billing API が HTTP {e.code} を返しました") from e
+    if not isinstance(data, dict):
+        raise RuntimeError("Grok の billing API の応答が JSON オブジェクトではありません")
+    return data
+
+
+def load_grok(now: float, fetch: Callable[[], dict[str, object]] = fetch_grok_usage) -> Result:
+    try:
+        response = fetch()
+        result = parse_grok(response, now)
+        if isinstance(result, Failure):
+            return result
+        GROK_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        temporary = GROK_CACHE.with_suffix(f".tmp.{os.getpid()}")
+        temporary.write_text(json.dumps({"_fetched_at": now, "response": response}))
+        temporary.replace(GROK_CACHE)
+        return result
+    except (OSError, ValueError, RuntimeError, urllib.error.URLError) as error:
+        message = f"Grok の使用量を取得できません: {error}"
+    try:
+        cached = read_json(GROK_CACHE)
+        return parse_grok(cached.get("response") or {}, cached.get("_fetched_at"))
+    except (OSError, ValueError):
+        return Failure(message)
+
+
 def main() -> int:
     now = time.time()
-    print(render(load_claude(now), load_codex(now), now, load_copilot(now)))
+    print(render(load_claude(now), load_codex(now), now, load_copilot(now), load_grok(now)))
     return 0
 
 

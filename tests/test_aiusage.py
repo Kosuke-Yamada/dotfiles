@@ -178,5 +178,59 @@ class CopilotTest(unittest.TestCase):
                 self.assertIn('gh', result.message)
 
 
+GROK_RESPONSE = {
+    'config': {
+        'currentPeriod': {'type': 'USAGE_PERIOD_TYPE_WEEKLY',
+                          'start': '2026-11-30T16:04:13.621+00:00', 'end': '2026-12-07T16:04:13.621+00:00'},
+        'creditUsagePercent': 6.0,
+        'productUsage': [{'product': 'GrokBot', 'usagePercent': 6.0}],
+    },
+}
+
+
+class GrokTest(unittest.TestCase):
+    def test_weekly_credit_percent(self):
+        """週間のクレジット使用率とリセット日時を読む。"""
+        budget = aiusage.parse_grok(GROK_RESPONSE, NOW)
+        self.assertEqual(aiusage.used_percent(budget), 6)
+        self.assertEqual(budget.unit, 'percent')
+        self.assertAlmostEqual(budget.reset_at, 1796659453.621)
+
+    def test_missing_percent_is_failure(self):
+        """使用率が無い応答を 0% と表示しない。"""
+        for response in ({}, {'config': {}}, {'config': {'creditUsagePercent': None}}):
+            with self.subTest(response=response):
+                self.assertIsInstance(aiusage.parse_grok(response, NOW), aiusage.Failure)
+
+    def test_title_and_details_include_grok(self):
+        """タイトルに GK を足し、詳細は使用率だけを出す。"""
+        output = aiusage.render(aiusage.parse_claude(CLAUDE_CACHE),
+                                aiusage.parse_codex(CODEX_RESPONSE, NOW), NOW,
+                                aiusage.parse_copilot(COPILOT_RESPONSE, NOW),
+                                aiusage.parse_grok(GROK_RESPONSE, NOW))
+        self.assertEqual(output.split(' | ')[0], 'CC77% CX18% CP20% GK6%')
+        self.assertIn('週間クレジット\nGrok\n--使用 6% (残り 94%)', output)
+
+    def test_expired_token_is_reported(self):
+        """期限切れトークンでは API を叩かずに案内を出す。"""
+        auth = {'https://auth.x.ai::id': {'key': 'k', 'expires_at': '2026-01-01T00:00:00Z'}}
+        with self.assertRaisesRegex(RuntimeError, '期限切れ'):
+            aiusage.grok_token(auth, NOW)
+        valid = {'https://auth.x.ai::id': {'key': 'k', 'expires_at': '2099-01-01T00:00:00.511514Z'}}
+        self.assertEqual(aiusage.grok_token(valid, NOW), 'k')
+
+    def test_cached_value_survives_network_failure(self):
+        """一時的な取得失敗時は元の取得日時と値を維持する。"""
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(aiusage, 'GROK_CACHE', Path(directory) / 'usage.json'):
+                aiusage.load_grok(NOW - 3600, fetch=lambda: GROK_RESPONSE)
+
+                def failing():
+                    raise RuntimeError('offline')
+
+                budget = aiusage.load_grok(NOW, fetch=failing)
+                self.assertEqual(budget.fetched_at, NOW - 3600)
+
+
 if __name__ == '__main__':
     unittest.main()
