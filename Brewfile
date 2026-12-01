@@ -30,7 +30,7 @@ if OS.mac?
   cask "copilot-cli"
   # Meta の Muse（ターミナルで動くコーディングエージェント、コマンド名は muse）
   cask "muse-code"
-  # SpaceXAI の Grok Build（ターミナルで動くコーディングエージェント、コマンド名は grok）
+  # SpaceXAI の Grok Build CLI（ターミナルで動くコーディングエージェント、コマンド名は grok）
   cask "grok-build"
   cask "t3-code"
 end
@@ -39,6 +39,8 @@ end
 if OS.mac?
   tap "asmvik/formulae"
   cask "visual-studio-code"
+  # Grok Build のデスクトップ版（旧 Cursor。cask 名・アプリ名・コマンド名は cursor のまま）
+  cask "cursor"
   cask "github"
 
   # AI desktop apps
