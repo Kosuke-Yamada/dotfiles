@@ -25,7 +25,6 @@ macOS / Linux 対応の開発環境セットアップ用 dotfiles リポジト�
 | [Fresh](https://getfresh.dev/) | 0.4.4 | 2026-07 | ゼロコンフィグなターミナルエディタ（VS Code 風の操作感） |
 | [leaf](https://leaf.rivolink.mg/) | 1.28.0 | 2026-08 | GUI 風の操作感を持つターミナル Markdown ビューア |
 | [Visual Studio Code](https://code.visualstudio.com/) | - | 2026-09 | GUI エディタ |
-| [Cursor](https://www.cursor.com/) | 3.29.15 | 2026-11 | AI 機能を統合した GUI エディタ (macOS) |
 | [MacDown 3000](https://macdown.app/) | - | 2026-11 | Markdown エディタ (macOS) |
 
 ### CLI ツール
@@ -58,6 +57,7 @@ macOS / Linux 対応の開発環境セットアップ用 dotfiles リポジト�
 | [Codex](https://github.com/openai/codex) | 0.145.0 | 2026-07 | OpenAI のターミナル AI コーディングエージェント (macOS) |
 | [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) | 1.0.114 | 2026-11 | GitHub のターミナル AI コーディングエージェント (macOS) |
 | [Muse Code](https://dev.meta.ai/) | - | 2026-11 | Meta のターミナル AI コーディングエージェント（コマンド名 `muse`, macOS） |
+| [Grok Build](https://x.ai/build) | 1.0.96 | 2026-12 | SpaceXAI のターミナル AI コーディングエージェント（コマンド名 `grok`, macOS） |
 | [T3 Code](https://t3.codes/) | 0.1.6 | 2026-11 | AI コーディングエージェントのデスクトップアプリ (macOS) |
 
 ### macOS の操作環境
