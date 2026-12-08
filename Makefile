@@ -29,7 +29,7 @@ BREW_PREFIX := /home/linuxbrew/.linuxbrew
 endif
 export PATH := $(BREW_PREFIX)/bin:$(BREW_PREFIX)/sbin:$(PATH)
 
-.PHONY: all init link codex-skills codex-config claude-settings copilot-settings copilot-plugins swiftbar yabai-service daily-auth brew packages herdr-app plugins macos-setup claude-mcp claude-mem vscode-extensions skim-setup help
+.PHONY: all init link codex-skills codex-config claude-settings copilot-settings copilot-plugins swiftbar yabai-service daily-auth caps-lock-off brew packages herdr-app plugins macos-setup claude-mcp claude-mem vscode-extensions skim-setup help
 
 # デフォルトターゲット
 all: init
@@ -327,6 +327,30 @@ else
 endif
 
 # ------------------------------------------------------------------------------
+# caps-lock-off: ログイン時に Caps Lock をオフにする LaunchAgent を登録
+# Caps Lock キーは Karabiner で Hyper に割り当てているため、オンになるとキーで戻せない。
+# ------------------------------------------------------------------------------
+CAPS_LOCK_OFF_AGENT := local.dotfiles.caps-lock-off
+caps-lock-off:
+	@echo ""
+	@echo "[link] caps-lock-off LaunchAgent の登録"
+	@echo "------------------------------------------"
+ifeq ($(OS),Darwin)
+	@set -eu; \
+	mkdir -p "$(HOME)/Library/LaunchAgents" "$(HOME)/.local/bin" "$(HOME)/.local/lib"; \
+	ln -snf "$(SRC_DIRECTORY)/.local/bin/caps-lock-off" "$(HOME)/.local/bin/caps-lock-off"; \
+	ln -snf "$(SRC_DIRECTORY)/.local/lib/caps-lock-off.swift" "$(HOME)/.local/lib/caps-lock-off.swift"; \
+	"$(HOME)/.local/bin/caps-lock-off" --build; \
+	install -m 644 "$(SRC_DIRECTORY)/Library/LaunchAgents/$(CAPS_LOCK_OFF_AGENT).plist" "$(HOME)/Library/LaunchAgents/$(CAPS_LOCK_OFF_AGENT).plist"; \
+	launchctl enable "gui/$$(id -u)/$(CAPS_LOCK_OFF_AGENT)"; \
+	launchctl bootout "gui/$$(id -u)/$(CAPS_LOCK_OFF_AGENT)" 2>/dev/null || true; \
+	launchctl bootstrap "gui/$$(id -u)" "$(HOME)/Library/LaunchAgents/$(CAPS_LOCK_OFF_AGENT).plist"; \
+	echo "caps-lock-off を登録しました（今すぐ実行するには caps-lock-off）"
+else
+	@echo "macOS ではないためスキップします。"
+endif
+
+# ------------------------------------------------------------------------------
 # codex-skills: Claude Code と同じスキルを Codex に共有
 # ------------------------------------------------------------------------------
 codex-skills:
@@ -473,7 +497,7 @@ else
 	@echo "macOS ではないためスキップします。"
 endif
 
-link: codex-skills codex-config claude-settings copilot-settings swiftbar yabai-service daily-auth t3-keybindings karabiner-config
+link: codex-skills codex-config claude-settings copilot-settings swiftbar yabai-service daily-auth caps-lock-off t3-keybindings karabiner-config
 	@echo ""
 	@echo "[link] シンボリックリンクの作成"
 	@echo "------------------------------------------"
@@ -621,6 +645,7 @@ help:
 	@echo "  make copilot-plugins   - Copilot CLI のプラグインをインストール"
 	@echo "  make swiftbar          - メニューバーに AI 使用量を表示 (SwiftBar)"
 	@echo "  make yabai-service     - yabai をログイン時に自動起動するよう登録"
+	@echo "  make caps-lock-off     - ログイン時に Caps Lock をオフにするよう登録"
 	@echo "  make claude-mcp             - Claude Code MCP サーバーを設定"
 	@echo "  make claude-mem             - claude-mem を Claude Code / Codex に導入"
 	@echo "  make vscode-extensions      - VSCode 拡張機能をインストール"

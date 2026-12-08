@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  ログイン時に Caps Lock をオフにする（LED も消える）。
+  Caps Lock キーは Karabiner で Hyper に割り当てているため、オンになると戻せない。
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.dotfiles.caps-lock-off</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-c</string>
+    <string>exec "$HOME/.local/bin/caps-lock-off"</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/local.dotfiles.caps-lock-off.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/local.dotfiles.caps-lock-off.err.log</string>
+</dict>
+</plist>

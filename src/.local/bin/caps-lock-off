@@ -1,0 +1,20 @@
+#!/bin/sh
+# Swift ヘルパーを一度だけコンパイルし、以後はキャッシュを実行する。
+set -eu
+if [ "$(uname -s)" != Darwin ]; then
+    echo 'caps-lock-off: macOS 専用のコマンドです。' >&2
+    exit 1
+fi
+source_file="$(dirname "$0")/../lib/caps-lock-off.swift"
+cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/caps-lock-off"
+binary="$cache_dir/caps-lock-off"
+if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then
+    mkdir -p "$cache_dir"
+    temporary=$(mktemp "$cache_dir/caps-lock-off.XXXXXX")
+    trap 'rm -f "$temporary"' EXIT HUP INT TERM
+    /usr/bin/xcrun swiftc -O -module-cache-path "$cache_dir/modules" "$source_file" -o "$temporary"
+    chmod +x "$temporary"
+    mv -f "$temporary" "$binary"
+fi
+if [ "${1:-}" = --build ]; then exit 0; fi
+exec "$binary"
