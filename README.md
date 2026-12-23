@@ -59,6 +59,7 @@ macOS / Linux 対応の開発環境セットアップ用 dotfiles リポジト�
 | [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli) | 1.0.114 | 2026-11 | GitHub のターミナル AI コーディングエージェント (macOS) |
 | [Muse Code](https://dev.meta.ai/) | - | 2026-11 | Meta のターミナル AI コーディングエージェント（コマンド名 `muse`, macOS） |
 | [Grok Build CLI](https://x.ai/build) | 1.0.96 | 2026-12 | SpaceXAI のターミナル AI コーディングエージェント（コマンド名 `grok`, macOS） |
+| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | 1.6.2 | 2026-12 | Google のターミナル AI コーディングエージェント（コマンド名 `agy`, macOS） |
 | [T3 Code](https://t3.codes/) | 0.1.6 | 2026-11 | AI コーディングエージェントのデスクトップアプリ (macOS) |
 
 ### macOS の操作環境
