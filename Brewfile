@@ -32,6 +32,8 @@ if OS.mac?
   cask "muse-code"
   # SpaceXAI の Grok Build CLI（ターミナルで動くコーディングエージェント、コマンド名は grok）
   cask "grok-build"
+  # Google の Antigravity CLI（ターミナルで動くコーディングエージェント、コマンド名は agy）
+  cask "antigravity-cli"
   cask "t3-code"
 end
 
